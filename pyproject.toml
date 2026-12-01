@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hermes-provider-stav"
+version = "0.1.0"
+description = "Stav model-provider plugin for Hermes Agent"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Stav.ai AS" }]
+keywords = ["hermes-agent", "hermes-plugin", "model-provider", "stav", "llm", "openai-compatible", "eu"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/stavhq/hermes-provider-stav"
+Issues = "https://github.com/stavhq/hermes-provider-stav/issues"
+Stav = "https://stav.ai"
+
+# Hermes discovers pip-installed providers through this group; the module
+# self-registers on import. Enable it with `plugins.enabled: [stav]`.
+[project.entry-points."hermes_agent.plugins"]
+stav = "stav"
+
+[tool.setuptools]
+packages = ["stav"]
+
+[tool.setuptools.package-data]
+stav = ["plugin.yaml", "after-install.md"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"

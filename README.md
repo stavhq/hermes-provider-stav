@@ -1,0 +1,54 @@
+# hermes-provider-stav
+
+[Stav](https://stav.ai) as a native model provider for
+[Hermes Agent](https://github.com/NousResearch/hermes-agent).
+
+Stav is an EU AI gateway with an OpenAI-compatible API. Your workspace policy
+decides where requests may run (the EU, the EEA or one country), and Stav sends
+each request to a provider inside it.
+
+```bash
+hermes plugins install stavhq/hermes-provider-stav#stav
+hermes plugins enable stav
+echo 'STAV_API_KEY=<your key>' >> ~/.hermes/.env   # https://stav.ai/app/connect/api-keys
+hermes --provider stav -m zai-org/glm-5-2
+```
+
+Or run `hermes model` and pick **Stav**.
+
+## What you get
+
+| | |
+|---|---|
+| **Model picker** | The chat models with tool calling that your key may use, read from Stav's `GET /v1/models`. Models your workspace policy rules out are not listed. `auto` (Stav's [Smart Router](https://stav.ai/docs/concepts/smart-router)) comes first. |
+| **Reasoning** | `/reasoning` and `agent.reasoning_effort` are sent as `reasoning_effort` (`none` … `max`; `ultra` becomes `max`), only to models Stav marks as able to reason. Stav translates the level for the provider that serves the request. With no level set, the model's own default applies. |
+| **Context** | The context window comes from the same listing: the smallest window among the providers your key can be routed to, so compression starts in time. |
+
+## Configuration
+
+| Variable | |
+|---|---|
+| `STAV_API_KEY` | Required. Create it on [API keys](https://stav.ai/app/connect/api-keys). |
+| `STAV_BASE_URL` | Optional. Defaults to `https://api.stav.ai/v1`. |
+
+Put them in `~/.hermes/.env`.
+
+## Data disclosure
+
+Prompts, tool calls and your `STAV_API_KEY` are sent to `api.stav.ai` (or
+`STAV_BASE_URL`). Stav forwards each request to an inference provider your
+workspace policy allows; which one served it is in your request log. The plugin
+also reads `GET /v1/models` with your key, sending the User-Agent
+`hermes-provider-stav/<version>`. It sends no other headers and no telemetry.
+
+## Development
+
+```bash
+python -m unittest discover -s tests   # offline; stubs the Hermes runtime
+ruff check stav tests && ruff format --check stav tests
+hermes plugins validate ./stav
+```
+
+## License
+
+MIT
