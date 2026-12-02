@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import sys
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -55,6 +57,8 @@ class StavTestCase(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def warm(self) -> None:
+        # The request-path hooks read the active profile's key.
+        stubs.SECRETS["STAV_API_KEY"] = "sk_test"
         self.assertTrue(self.mod._CATALOG.refresh(self.mod.BASE_URL, "sk_test"))
 
 
@@ -99,9 +103,65 @@ class TestModels(StavTestCase):
         with mock.patch.object(self.mod, "_get_models", lambda *a: None):
             self.assertIsNone(self.profile.fetch_models(api_key="sk_test"))
 
+    def test_listing_is_cached_per_key(self) -> None:
+        self.profile.fetch_models(api_key="sk_a")
+        self.profile.fetch_models(api_key="sk_a")
+        self.profile.fetch_models(api_key="sk_b")
+        self.assertEqual([c[1] for c in self.calls], ["sk_a", "sk_b"])
+
+    def test_other_profiles_key_sees_cold_cache(self) -> None:
+        self.warm()
+        stubs.SECRETS["STAV_API_KEY"] = "sk_other_profile"
+        with mock.patch.object(self.mod._Catalog, "_warm") as warm:
+            self.assertIsNone(self.profile.get_model_context_length("zai-org/glm-5-2"))
+        warm.assert_called_once()
+
+
+class TestNoRedirect(unittest.TestCase):
+    """The listing request carries the key, so it must not follow a redirect."""
+
+    def test_redirect_is_refused_and_key_not_forwarded(self) -> None:
+        stubs.SECRETS.clear()
+        mod, _ = load_plugin()
+        seen: list[str | None] = []
+
+        class Target(BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802
+                seen.append(self.headers.get("Authorization"))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"data": [{"id": "x"}]}')
+
+            def log_message(self, *a):
+                pass
+
+        target = HTTPServer(("127.0.0.1", 0), Target)
+        target_url = f"http://localhost:{target.server_port}/v1/models"
+
+        class Redirector(BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802
+                self.send_response(302)
+                self.send_header("Location", target_url)
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+
+        origin = HTTPServer(("127.0.0.1", 0), Redirector)
+        for srv in (target, origin):
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            self.addCleanup(srv.shutdown)
+
+        result = mod._get_models(
+            f"http://127.0.0.1:{origin.server_port}/v1", "sk_secret", 5
+        )
+        self.assertIsNone(result)
+        self.assertEqual(seen, [])
+
 
 class TestReasoning(StavTestCase):
     def test_cold_cache_sends_nothing(self) -> None:
+        stubs.SECRETS["STAV_API_KEY"] = "sk_test"
         with mock.patch.object(self.mod._Catalog, "_warm") as warm:
             body, extra = self.profile.build_api_kwargs_extras(
                 reasoning_config={"effort": "high"}, model="zai-org/glm-5-2"

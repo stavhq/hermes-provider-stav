@@ -10,7 +10,7 @@ each request to a provider inside it.
 ```bash
 hermes plugins install stavhq/hermes-provider-stav#stav
 hermes plugins enable stav
-echo 'STAV_API_KEY=<your key>' >> ~/.hermes/.env   # https://stav.ai/app/connect/api-keys
+hermes config set STAV_API_KEY <your key>   # https://stav.ai/app/connect/api-keys
 hermes --provider stav -m zai-org/glm-5-2
 ```
 
@@ -31,7 +31,7 @@ Or run `hermes model` and pick **Stav**.
 | `STAV_API_KEY` | Required. Create it on [API keys](https://stav.ai/app/connect/api-keys). |
 | `STAV_BASE_URL` | Optional. Defaults to `https://api.stav.ai/v1`. |
 
-Put them in `~/.hermes/.env`.
+Set them with `hermes config set`, which writes the active profile's `.env`.
 
 ## Data disclosure
 
@@ -39,7 +39,8 @@ Prompts, tool calls and your `STAV_API_KEY` are sent to `api.stav.ai` (or
 `STAV_BASE_URL`). Stav forwards each request to an inference provider your
 workspace policy allows; which one served it is in your request log. The plugin
 also reads `GET /v1/models` with your key, sending the User-Agent
-`hermes-provider-stav/<version>`. It sends no other headers and no telemetry.
+`hermes-provider-stav/<version>`. That request follows no redirects, so the key
+is never sent to another host. It sends no other headers and no telemetry.
 
 ## Development
 

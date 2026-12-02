@@ -14,25 +14,28 @@ profile wires Hermes to it with no core changes:
   - **Context** — ``context_length`` from the same listing: the smallest window
     across the endpoints that can serve the model for this key.
 
-The listing needs the key, so it is fetched once per process with the key
-Hermes gives ``fetch_models`` or, on the request path, read through Hermes'
-secret scope. Hooks on the request path read the cache only; a cold cache
-warms in the background.
+The listing needs the key, so it is fetched with the key Hermes gives
+``fetch_models`` or, on the request path, read through Hermes' secret scope,
+and cached per base URL and key (profiles with different keys never share a
+listing). Hooks on the request path read the cache only; a cold cache warms
+in the background. The listing request follows no redirects, so the key is
+never sent to another host.
 """
 
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import logging
 import threading
 import urllib.request
-from typing import Any
+from typing import Any, NamedTuple
 
 from providers import register_provider
 from providers.base import ProviderProfile
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 logger = logging.getLogger(__name__)
 
@@ -61,16 +64,30 @@ def _secret(name: str) -> str | None:
     return value or None
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse every redirect, so the Authorization header never follows one."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def _get_models(
     base_url: str, api_key: str, timeout: float
 ) -> list[dict[str, Any]] | None:
-    """``data`` of Stav's ``GET /v1/models`` for this key, or None on any failure."""
+    """``data`` of Stav's ``GET /v1/models`` for this key, or None on any failure.
+
+    A redirect is a failure: the request carries the key, and Stav's listing
+    never redirects.
+    """
     req = urllib.request.Request(f"{base_url.rstrip('/')}/models")
     req.add_header("Accept", "application/json")
     req.add_header("Authorization", f"Bearer {api_key}")
     req.add_header("User-Agent", f"hermes-provider-stav/{__version__}")
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _OPENER.open(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode()).get("data")
     except Exception as exc:  # noqa: BLE001 - a catalog failure must never break Hermes
         logger.debug("stav: listing models failed: %s", type(exc).__name__)
@@ -91,47 +108,72 @@ def _is_agent_model(entry: dict[str, Any]) -> bool:
     return True
 
 
+class _Listing(NamedTuple):
+    """The models one key may use, from one listing."""
+
+    models: tuple[str, ...]
+    entries: dict[str, dict[str, Any]]
+
+
+def _cache_key(base_url: str, api_key: str) -> str:
+    digest = hashlib.sha256(api_key.encode()).hexdigest()[:16]
+    return f"{base_url.rstrip('/')}|{digest}"
+
+
 class _Catalog:
-    """Process-wide cache of the models this key may use."""
+    """Process-wide cache of listings, one per base URL and key."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._warm_started = False
-        self.models: tuple[str, ...] = ()
-        self.entries: dict[str, dict[str, Any]] = {}
+        self._warming: set[str] = set()
+        self._listings: dict[str, _Listing] = {}
 
-    def refresh(self, base_url: str, api_key: str | None, timeout: float = 8.0) -> bool:
-        """Fetch the listing synchronously. False when it is unavailable."""
+    def get(self, base_url: str, api_key: str | None) -> _Listing | None:
         if not api_key:
-            return False
+            return None
+        return self._listings.get(_cache_key(base_url, api_key))
+
+    def refresh(
+        self, base_url: str, api_key: str | None, timeout: float = 8.0
+    ) -> _Listing | None:
+        """Fetch the listing synchronously. None when it is unavailable."""
+        if not api_key:
+            return None
         data = _get_models(base_url, api_key, timeout)
         if not data:
-            return False
+            return None
         models = tuple(dict.fromkeys(e["id"] for e in data if _is_agent_model(e)))
-        if ROUTER_MODEL not in models:
-            models = (ROUTER_MODEL, *models)
-        else:
-            models = (ROUTER_MODEL, *(m for m in models if m != ROUTER_MODEL))
-        # Swap whole objects: readers on other threads never see a partial cache.
-        self.entries = {e["id"]: e for e in data}
-        self.models = models
-        return True
+        models = (ROUTER_MODEL, *(m for m in models if m != ROUTER_MODEL))
+        listing = _Listing(models=models, entries={e["id"]: e for e in data})
+        # One dict assignment: readers on other threads see the old or the new
+        # listing, never a partial one.
+        self._listings[_cache_key(base_url, api_key)] = listing
+        return listing
 
     def entry(self, model: str | None) -> dict[str, Any] | None:
-        """Cached metadata for *model*. Never blocks; a cold cache warms in the background."""
-        if not self.entries:
-            self._warm()
-            return None
-        return self.entries.get(model or "")
+        """Cached metadata for *model* under the active profile's key.
 
-    def _warm(self) -> None:
+        Never blocks; a cold cache warms in the background.
+        """
+        base_url = _secret(BASE_URL_ENV) or BASE_URL
+        api_key = _secret(API_KEY_ENV)
+        if not api_key:
+            return None
+        listing = self.get(base_url, api_key)
+        if listing is None:
+            self._warm(base_url, api_key)
+            return None
+        return listing.entries.get(model or "")
+
+    def _warm(self, base_url: str, api_key: str) -> None:
+        key = _cache_key(base_url, api_key)
         with self._lock:
-            if self._warm_started:
+            if key in self._warming:
                 return
-            self._warm_started = True
+            self._warming.add(key)
         threading.Thread(
             target=self.refresh,
-            args=(_secret(BASE_URL_ENV) or BASE_URL, _secret(API_KEY_ENV)),
+            args=(base_url, api_key),
             name="stav-catalog-warm",
             daemon=True,
         ).start()
@@ -179,11 +221,9 @@ class StavProfile(ProviderProfile):
     ) -> list[str] | None:
         """Tool-capable chat models for this key; None falls back to ``fallback_models``."""
         key = api_key or _secret(API_KEY_ENV)
-        if not _CATALOG.models and not _CATALOG.refresh(
-            base_url or _secret(BASE_URL_ENV) or self.base_url, key, timeout
-        ):
-            return None
-        return list(_CATALOG.models) or None
+        url = base_url or _secret(BASE_URL_ENV) or self.base_url
+        listing = _CATALOG.get(url, key) or _CATALOG.refresh(url, key, timeout)
+        return list(listing.models) if listing else None
 
     def default_reasoning_config(self, model: str | None = None) -> dict | None:
         # No level by default: Stav's router or the model's own default decides.

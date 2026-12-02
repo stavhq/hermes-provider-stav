@@ -1,9 +1,10 @@
 Stav provider installed.
 
-1. Add your key to `~/.hermes/.env` (create one at https://stav.ai/app/connect/api-keys):
+1. Save your key (create one at https://stav.ai/app/connect/api-keys). This
+   writes it to the active profile's `.env`:
 
    ```
-   STAV_API_KEY=<your key>
+   hermes config set STAV_API_KEY <your key>
    ```
 
 2. Pick a model: run `hermes model` and choose **Stav**, or launch with
