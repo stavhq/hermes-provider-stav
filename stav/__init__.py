@@ -35,7 +35,7 @@ from typing import Any, NamedTuple
 from providers import register_provider
 from providers.base import ProviderProfile
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 logger = logging.getLogger(__name__)
 

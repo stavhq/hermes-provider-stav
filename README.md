@@ -24,6 +24,24 @@ Or run `hermes model` and pick **Stav**.
 | **Reasoning** | `/reasoning` and `agent.reasoning_effort` are sent as `reasoning_effort` (`none` … `max`; `ultra` becomes `max`), only to models Stav marks as able to reason. Stav translates the level for the provider that serves the request. With no level set, the model's own default applies. |
 | **Context** | The context window comes from the same listing: the smallest window among the providers your key can be routed to, so compression starts in time. |
 
+## Stav MCP server and skills
+
+The [Stav MCP server](https://stav.ai/docs) manages your workspace from
+Hermes: API keys, spend caps, Routers, the workspace policy, finding a model.
+This plugin also carries the Stav skills (`stav/skills/`), which guide those
+tasks. Hermes does not let a model-provider plugin add an MCP server or skills
+from code, so add them once with:
+
+```bash
+hermes config set mcp_servers.stav '{url: "https://stav.ai/mcp", auth: oauth}'
+hermes mcp login stav   # signs in to Stav in your browser (OAuth); no key in the config
+hermes config set skills.external_dirs '["~/.hermes/plugins/stav/skills"]'
+```
+
+If `skills.external_dirs` already lists folders, add this one to the list.
+The skills are edited in Stav's own repository and copied here by a pull
+request on each release; do not edit them in this repository.
+
 ## Configuration
 
 | Variable | |

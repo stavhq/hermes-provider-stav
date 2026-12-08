@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hermes-provider-stav"
-version = "0.1.1"
+version = "0.1.2"
 description = "Stav model-provider plugin for Hermes Agent"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -27,7 +27,7 @@ stav = "stav"
 packages = ["stav"]
 
 [tool.setuptools.package-data]
-stav = ["plugin.yaml", "after-install.md"]
+stav = ["plugin.yaml", "after-install.md", "skills/*/SKILL.md"]
 
 [tool.ruff]
 line-length = 88
