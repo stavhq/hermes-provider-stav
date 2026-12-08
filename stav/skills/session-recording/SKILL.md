@@ -72,8 +72,8 @@ in another agent window that is on Stav.
 It prints the base URLs and only the last four characters of each key:
 
 ```bash
-env | grep -E '^(ANTHROPIC_BASE_URL|OPENAI_BASE_URL|COPILOT_PROVIDER_BASE_URL|KIMI_MODEL_BASE_URL|STAV_[A-Z_]*BASE_URL)=' || true
-env | grep -E '^(ANTHROPIC_AUTH_TOKEN|ANTHROPIC_API_KEY|OPENAI_API_KEY|COPILOT_PROVIDER_API_KEY|KIMI_MODEL_API_KEY|STAV_[A-Z_]*API_KEY)=' | while IFS='=' read -r n v; do printf '%s ends with %s\n' "$n" "${v: -4}"; done
+awk 'BEGIN { for (n in ENVIRON) if (n ~ /^(ANTHROPIC_BASE_URL|OPENAI_BASE_URL|COPILOT_PROVIDER_BASE_URL|KIMI_MODEL_BASE_URL|STAV_[A-Z_]*BASE_URL)$/) print n "=" ENVIRON[n] }'
+awk 'BEGIN { for (n in ENVIRON) if (n ~ /^(ANTHROPIC_AUTH_TOKEN|ANTHROPIC_API_KEY|OPENAI_API_KEY|COPILOT_PROVIDER_API_KEY|KIMI_MODEL_API_KEY|STAV_[A-Z_]*API_KEY)$/) print n " ends with " substr(ENVIRON[n], length(ENVIRON[n]) - 3) }'
 ```
 
 - **A base URL on `api.stav.ai`** (or the workspace's own gateway address),
