@@ -1,6 +1,6 @@
 name: stav
 kind: model-provider
-version: 0.1.1
+version: 0.1.2
 description: Stav — EU AI gateway; models, region and spend follow your workspace policy (OpenAI-compatible)
 author: Stav
 requires_hermes: ">=0.21.6"

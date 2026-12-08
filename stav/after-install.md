@@ -16,3 +16,18 @@ Stav provider installed.
    The picker lists the chat models your key may use, inside your workspace
    policy (for example EU or EEA only). `auto` lets Stav's Smart Router pick a
    model for each request.
+
+3. Optional: add the Stav MCP server and the Stav skills. They manage your
+   workspace from Hermes (keys, spend caps, Routers, the workspace policy,
+   finding a model). Hermes does not let a model-provider plugin add them
+   itself, so run these once:
+
+   ```
+   hermes config set mcp_servers.stav '{url: "https://stav.ai/mcp", auth: oauth}'
+   hermes mcp login stav
+   hermes config set skills.external_dirs '["~/.hermes/plugins/stav/skills"]'
+   ```
+
+   The MCP server signs you in to Stav in your browser (OAuth); no key goes
+   in the config. The skills come with this plugin, in its `skills/` folder.
+   If `skills.external_dirs` already lists folders, add this one to the list.
