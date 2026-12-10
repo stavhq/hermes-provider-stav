@@ -49,6 +49,13 @@ Tell the person, in a few short lines: total spent in the period, the
 balance and how long it lasts at this rate, and the top three costs, each
 with model, key or Router, requests, and cost.
 
+To name the app behind a key, read `client_app` on `apikeys_list` (and on
+`userkeys_list_all` for an Owner or Admin, else `userkeys_list`). A key
+with `client_app` set belongs to that app: say "Codex (key <name>)", and
+link its page, `https://stav.ai/apps/<client_app>`. `stav launch` makes a
+personal key for each app it starts, or a workspace key when the
+workspace does not allow one, so look in both lists.
+
 ### 2. Cheaper models (one call per top cost)
 
 `smartrouter_get_config` once, for the policy. Then for each of the top
