@@ -104,6 +104,12 @@ answer carries `portal_url` — hand it over. A new Router is live at once
 under its own new slug; nothing routes to it until something names it as
 `model="@workspace/<slug>"`.
 
+To use the Router in an app made by someone else (a coding agent, an
+editor): where `public_apps_get` says `cli_available`, offer
+`stav launch <app-slug> --workspace <workspace> --model @<workspace>/<router-slug>` in a new
+terminal window. Else put `@<workspace>/<router-slug>` in the app's model
+field. The app page is `https://stav.ai/apps/<app-slug>`.
+
 To change an **existing** Router: `routers_draft_set` → `routers_try`
 (target `draft`) → `routers_publish`. Never overwrite it blind. The
 published version keeps serving until publish.
@@ -113,8 +119,8 @@ published version keeps serving until publish.
 ### 6. One test call, on request
 
 `inference_chat` with `model: "@workspace/<slug>"` and a short message,
-so the person sees it answer. Say that this one call is billed to the
-workspace wallet.
+so the person sees it answer. Say that this one call uses a few of the
+workspace's credits.
 
 ## Worked examples
 
