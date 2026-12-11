@@ -23,11 +23,17 @@ Stav provider installed.
    itself, so run these once:
 
    ```
-   hermes config set mcp_servers.stav '{url: "https://stav.ai/mcp", auth: oauth}'
+   hermes config set mcp_servers.stav '{url: "https://stav.ai/mcp", auth: oauth, trust: untrusted}'
    hermes mcp login stav
    hermes config set skills.external_dirs '["~/.hermes/plugins/stav/skills"]'
    ```
 
    The MCP server signs you in to Stav in your browser (OAuth); no key goes
-   in the config. The skills come with this plugin, in its `skills/` folder.
+   in the config. `trust: untrusted` makes Hermes ask you before each call to
+   a Stav tool, because some tools change your workspace (revoke keys, delete
+   recordings, run billed reruns, change Routers or the policy).
+   The skills come with this plugin, in its `skills/` folder: `plugins/stav/skills`
+   inside the active profile's `HERMES_HOME`. The command above is for the
+   default profile (`~/.hermes`); for a named profile, use
+   `hermes -p <name> config set skills.external_dirs '["~/.hermes/profiles/<name>/plugins/stav/skills"]'`.
    If `skills.external_dirs` already lists folders, add this one to the list.

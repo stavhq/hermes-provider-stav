@@ -33,11 +33,20 @@ tasks. Hermes does not let a model-provider plugin add an MCP server or skills
 from code, so add them once with:
 
 ```bash
-hermes config set mcp_servers.stav '{url: "https://stav.ai/mcp", auth: oauth}'
+hermes config set mcp_servers.stav '{url: "https://stav.ai/mcp", auth: oauth, trust: untrusted}'
 hermes mcp login stav   # signs in to Stav in your browser (OAuth); no key in the config
 hermes config set skills.external_dirs '["~/.hermes/plugins/stav/skills"]'
 ```
 
+`trust: untrusted` makes Hermes ask you before each call to a Stav tool. Some
+tools change your workspace: they revoke keys, delete recordings, run billed
+reruns, create Routers or change the workspace policy. Stav also shows a
+preview before such a change, but that is not a Hermes approval.
+
+The skills folder is `plugins/stav/skills` inside the active profile's
+`HERMES_HOME`. The command above is for the default profile (`~/.hermes`).
+For a named profile, give that profile's folder, for example
+`hermes -p work config set skills.external_dirs '["~/.hermes/profiles/work/plugins/stav/skills"]'`.
 If `skills.external_dirs` already lists folders, add this one to the list.
 The skills are edited in Stav's own repository and copied here by a pull
 request on each release; do not edit them in this repository.
