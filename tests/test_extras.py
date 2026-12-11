@@ -18,9 +18,7 @@ PLUGIN = ROOT / "stav"
 SKILLS = PLUGIN / "skills"
 DOCS = (PLUGIN / "after-install.md", ROOT / "README.md")
 
-MCP_LINE = (
-    "hermes config set mcp_servers.stav '{url: \"https://stav.ai/mcp\", auth: oauth, trust: untrusted}'"
-)
+MCP_LINE = "hermes config set mcp_servers.stav '{url: \"https://stav.ai/mcp\", auth: oauth, trust: untrusted}'"
 LOGIN_LINE = "hermes mcp login stav"
 SKILLS_LINE = (
     "hermes config set skills.external_dirs '[\"~/.hermes/plugins/stav/skills\"]'"
