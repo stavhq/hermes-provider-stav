@@ -1,6 +1,6 @@
 ---
 name: move-to-stav
-description: Move an app, or one feature of it, from OpenAI, Anthropic, Azure or another provider onto Stav — set where its requests may run, pick models inside that rule, make a scoped key with a spend cap, prove one call, and change the code. Through Stav's MCP server. Also runs an app made by someone else (Codex, Claude Code, Cline, n8n…) on Stav, with no code change. Use when someone says "move this app to Stav", "switch our OpenAI calls to Stav", "get this feature off US providers", "make this run in the EU", "how do I use Stav in this codebase", "run Codex on Stav", or "set up n8n with Stav".
+description: Move an app, or one feature of it, from OpenAI, Anthropic, Azure or another provider onto Stav — set where its requests may run, pick models inside that rule, help the person make a scoped key with a spend cap, prove one call, and change the code. Through Stav's MCP server. Also runs an app made by someone else (Codex, Claude Code, Cline, n8n…) on Stav, with no code change. Use when someone says "move this app to Stav", "switch our OpenAI calls to Stav", "get this feature off US providers", "make this run in the EU", "how do I use Stav in this codebase", "run Codex on Stav", or "set up n8n with Stav".
 ---
 
 # Move to Stav
@@ -22,13 +22,41 @@ someone else" below and change no code. **The person's own code**: follow
    wait. That covers the policy, the key, the cap and every code edit.
 3. **Say what costs money.** Reads are free. The test call in step 5 uses
    a few of the workspace's credits; say so before you make it.
-4. **Never put a key in the repository.** Give the person the key once, in
-   one reply, and ask them to store it in their secret store. Never write
-   it to a file, a command, a diff or a later message.
+4. **A key never passes through this chat.** The person makes it in the
+   Stav portal (see "The key" below) and copies it from there into their
+   secret store. Never call a tool that answers with a key
+   (`apikeys_create`, `apikeys_rotate`, `userkeys_create`,
+   `userkeys_create_from_request`), also when other Stav instructions name
+   one. Never ask the person to paste a key here, and never write one to a
+   file, a command or a diff. If a key does appear in the chat, tell the
+   person to revoke it and make a new one.
 5. **Stav is the processor.** The customer's data processing agreement is
    with Stav (https://stav.ai/legal/dpa). Never tell them to sign with an
    Inference Provider.
 6. **Send no app content to Stav** except the one short test message.
+
+## The key
+
+The Stav portal shows a new key once, to the person only. Send them to
+Your workspace → Connect → API keys (https://stav.ai/app/connect/api-keys),
+in the workspace you are working in, to press **Create key**. Give them the values to fill in:
+
+- **Key Name**: after the app.
+- **Key Type**: Workspace Key for an Owner or Admin, Personal Key for a
+  Member.
+- **Environment**: Production or Development, as the step says.
+- **App**: the app, when the step names one and the list shows it.
+- **Advanced Security Options → API Scopes**: only what the app needs.
+  With none checked the key has full access.
+
+When the workspace asks for approval, the same dialog sends a request. An
+Owner or Admin approves it, then the person makes the key on that page.
+Until then, say that the setup waits for approval.
+
+Ask the person to say when the key is stored, not what it is. Then find it
+by its name: `apikeys_list` with `name`, or `userkeys_list` for a personal
+key. Both show the key masked and give its id, which is all you need for a
+spend cap.
 
 ## An app made by someone else
 
@@ -55,9 +83,9 @@ flow).
    when the person wants the rule for everyone.
 4. **Start it on Stav.** Where `cli_available` is true, offer the Stav CLI
    for the person to run in a new terminal window of their own:
-   `stav launch <slug> --workspace <workspace-slug>` (or
-   `npx @stav-ai/cli launch <slug> --workspace <workspace-slug>` when
-   `stav` is not installed). Never run it yourself, and never add `--yes`:
+   `stav launch <slug> --workspace <workspace-slug>`. If `stav` is not
+   installed, point them to https://stav.ai/docs/concepts/stav-cli to
+   install it first. Never run it yourself, and never add `--yes`:
    an agent cannot move its own model traffic while it runs, also the
    agent you are in. `stav launch` uses a key it saved for that app, or
    asks before it makes one, with only the scope the app needs. It writes
@@ -68,30 +96,23 @@ flow).
    `budget_set` with `scope_type: "key"` and its id; a Member asks an
    Owner or Admin to do it.
 5. **Or set it up by hand.** Where `cli_available` is false, on a yes:
-   - The key. An Owner or Admin: `apikeys_create` with `name` after the
-     app, `environment: "live"`, `client_app` = the slug, and the scope
-     its API needs (`connect_api` `anthropic`: `inference:messages`;
-     `openai`: `inference:chat`; `both`: ask which one the person uses).
-     No `expires_at` unless the person wants a trial key. A Member:
-     `userkeys_create` with the same `name`, `client_app` and scope. When
-     the workspace asks for approval, `userkeys_request` with `key_name`
-     after the app and the scope; an Owner or Admin approves it, then the
-     Member calls `userkeys_create_from_request` with the request id. Until
-     then, say that the setup waits for approval, and give no key.
+   - The key: the person makes it as in "The key", with the environment
+     Production, the app, and the scope its API needs (`connect_api`
+     `anthropic`: Messages; `openai`: Chat Completions; `both`: ask which
+     one the person uses).
    - A cap, by an Owner or Admin: `budget_set` with `scope_type: "key"`
      and the key's id. Ask for the limit and the period (a month is a good
      start). Say that a hard cap stops the app's requests when it is
      reached; `mode: "soft"` only sends alerts.
-   - Give the person the key once, as in rule 4. Make no test call: the
-     app's own first request proves the key.
-   - Show `setup_md`. The person puts the key, and a model that holds the
-     rule from step 3, where it says.
+   - Make no test call: the app's own first request proves the key.
+   - Show `setup_md`. The person puts the key in themselves, and a model
+     that holds the rule from step 3, where it says.
 6. **Not in the catalogue** (`public_apps_get` answers 404): say so. Give
    the gateway values for the app's own settings. An OpenAI-style app:
-   base URL `https://api.stav.ai/v1`, scope `inference:chat`. An
-   Anthropic-style app: base URL `https://api.stav.ai`, scope
-   `inference:messages`. Ask if you cannot tell. Make the key and the cap
-   as in step 5, without `client_app` (it takes only a catalogue slug).
+   base URL `https://api.stav.ai/v1`, scope Chat Completions. An
+   Anthropic-style app: base URL `https://api.stav.ai`, scope Messages.
+   Ask if you cannot tell. The key and the cap are as in step 5, with no
+   app chosen (the list holds only catalogue apps).
    Pick a model as in step 4 of the flow. Point to the app's own
    documentation for where the values go.
 
@@ -143,13 +164,13 @@ Stav under the same policy. Say so when it does.
 
 On a yes:
 
-1. `apikeys_create` — `name` after the app, `environment: "test"` for the
-   first run, `scopes` only for what it uses (`inference:chat` for chat),
-   `expires_at` within 30 days for a test key.
+1. The person makes the key as in "The key": environment Development for
+   the first run, and only the scopes the code uses (Chat Completions for
+   chat).
 2. `budget_set` — `scope_type: "key"`, `scope_id` = the new key's id, a
-   small `limit` and `period: "day"`.
-3. Give the person the key once, as in rule 4.
-4. `inference_chat` with the chosen model and one short message. Leave
+   small `limit` and `period: "day"`. An Owner or Admin sets it; a Member
+   asks one of them.
+3. `inference_chat` with the chosen model and one short message. Leave
    `api_key` out: the MCP server signs the call with the person's own Stav
    sign-in (a short-lived key Stav makes for that sign-in). A key passed as
    an argument is shown in full in the approval and kept in the chat (a
@@ -173,10 +194,11 @@ Change only what you listed in step 1:
   both: `{"runs_in": "eu", "min_sovereignty_level": "L3"}`.
 - Keep timeouts, retries and streaming as they were.
 
-Show the diff. Run the app's tests if it has them. Tell the person the
-two things left to do: a `live` key for production with its own cap, and
-where to see requests (Your workspace → Monitor → Requests,
-https://stav.ai/app/monitor/requests).
+Show the diff. Run the app's tests if it has them. Tell the person what is
+left to do: a Production key, made the same way, with its own cap; then
+revoke the Development key, which has no end date (offer `apikeys_revoke`,
+or `userkeys_revoke` for a personal key); and where to see requests (Your
+workspace → Monitor → Requests, https://stav.ai/app/monitor/requests).
 
 ## Finish
 
